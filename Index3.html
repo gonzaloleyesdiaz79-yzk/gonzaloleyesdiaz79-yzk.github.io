@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Links de descarga Gonza X!T</title>
+  <style>
+    :root{--bg:#0b0f14;--card:#0f1720;--muted:#94a3b8;--accent:#6ee7b7;}
+    body{margin:0;font-family:Inter,system-ui;background-color:var(--bg);color:#e6eef8;padding:32px;
+      display:flex;align-items:flex-start;justify-content:center}
+    .container{width:100%;max-width:1100px}
+    header{display:flex;gap:16px;align-items:center;margin-bottom:28px}
+    .logo{width:64px;height:64px;border-radius:14px;display:grid;place-items:center;
+      background:linear-gradient(135deg,rgba(110,231,183,0.12),rgba(99,102,241,0.08));
+      font-weight:700;color:var(--accent);font-size:24px}
+    h1{margin:0;font-size:20px}.lead{color:var(--muted);font-size:13px;margin:0}
+    .layout{display:grid;grid-template-columns:1fr 380px;gap:22px}
+    .card{background:var(--card);border-radius:14px;padding:18px;border:1px solid rgba(255,255,255,0.05)}
+    .btn{border:0;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+    .download{background:linear-gradient(90deg,#4ade80,#06b6d4);color:#042018}
+    .delete{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.08)}
+    input{background:transparent;border:1px solid rgba(255,255,255,0.08);padding:10px;border-radius:8px;color:#fff;width:100%}
+    .field{display:flex;flex-direction:column;gap:6px}
+    .muted{color:var(--muted);font-size:12px}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">GX</div>
+      <div>
+        <h1>Links de descarga <span class="muted">Gonza X!T</span></h1>
+        <p class="lead">Solo el dueño puede agregar o eliminar enlaces.</p>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- Enlaces públicos -->
+      <section>
+        <div class="card">
+          <h2>Enlaces disponibles</h2>
+          <div id="links" class="list"></div>
+          <p id="empty" class="muted">Cargando enlaces...</p>
+        </div>
+      </section>
+
+      <!-- Panel admin oculto -->
+      <aside class="admin">
+        <!-- login oculto -->
+        <div id="login-card" class="card" style="display:none">
+          <h3>Iniciar sesión (solo admin)</h3>
+          <div class="field">
+            <label>Email</label>
+            <input id="email" type="email" placeholder="tu_correo@gmail.com">
+          </div>
+          <div class="field">
+            <label>Contraseña</label>
+            <input id="password" type="password" placeholder="********">
+          </div>
+          <button id="login-btn" class="btn download">Entrar</button>
+        </div>
+
+        <!-- panel -->
+        <div id="panel-card" class="card" style="display:none">
+          <h3>Panel privado</h3>
+          <p class="muted">Logueado como <span id="user-email"></span></p>
+          <div class="field">
+            <label>Nombre del enlace</label>
+            <input id="link-name" type="text" placeholder="Ej: App v1.2">
+          </div>
+          <div class="field">
+            <label>URL</label>
+            <input id="link-url" type="url" placeholder="https://www.mediafire.com/...">
+          </div>
+          <button id="add-btn" class="btn download">Agregar</button>
+          <button id="logout-btn" class="btn delete">Cerrar sesión</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, orderBy, query, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA-P1e05BTnr03cMNoNXgYe__0FOrP3Y9c",
+      authDomain: "links-gonza.firebaseapp.com",
+      projectId: "links-gonza",
+      storageBucket: "links-gonza.firebasestorage.app",
+      messagingSenderId: "379280481637",
+      appId: "1:379280481637:web:64731af34caab2da93958c"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    const linksCol = collection(db, 'links');
+
+    const loginCard = document.getElementById('login-card');
+    const panelCard = document.getElementById('panel-card');
+    const emailEl = document.getElementById('email');
+    const passEl = document.getElementById('password');
+    const loginBtn = document.getElementById('login-btn');
+    const logoutBtn = document.getElementById('logout-btn');
+    const linkName = document.getElementById('link-name');
+    const linkUrl = document.getElementById('link-url');
+    const addBtn = document.getElementById('add-btn');
+    const userEmail = document.getElementById('user-email');
+    const linksEl = document.getElementById('links');
+    const emptyEl = document.getElementById('empty');
+
+    // Mostrar login solo si la URL contiene ?admin=gonza
+    const params = new URLSearchParams(window.location.search);
+    const isAdminView = params.get('admin') === 'gonza';
+    if (isAdminView) loginCard.style.display = 'block';
+
+    // Estado de sesión
+    onAuthStateChanged(auth, user => {
+      if(user){
+        loginCard.style.display = 'none';
+        panelCard.style.display = 'block';
+        userEmail.textContent = user.email;
+      }else{
+        if(isAdminView) loginCard.style.display = 'block';
+        panelCard.style.display = 'none';
+      }
+    });
+
+    loginBtn.addEventListener('click', async ()=>{
+      try { await signInWithEmailAndPassword(auth, emailEl.value, passEl.value); }
+      catch(e){ alert("Error al iniciar sesión: "+e.message); }
+    });
+
+    logoutBtn.addEventListener('click', ()=> signOut(auth));
+
+    addBtn.addEventListener('click', async ()=>{
+      if(!auth.currentUser) return alert('Debes iniciar sesión.');
+      const name = linkName.value.trim(), url = linkUrl.value.trim();
+      if(!name || !url) return alert('Completa los campos.');
+      await addDoc(linksCol, { name, url, createdAt: serverTimestamp() });
+      linkName.value=''; linkUrl.value='';
+    });
+
+    // Cargar enlaces
+    const q = query(linksCol, orderBy('createdAt','desc'));
+    onSnapshot(q, (snapshot)=>{
+      linksEl.innerHTML = '';
+      if(snapshot.empty){ emptyEl.textContent = 'No hay enlaces aún.'; return; }
+      emptyEl.textContent = '';
+      snapshot.forEach(doc=>{
+        const d = doc.data();
+        const div = document.createElement('div');
+        div.innerHTML = `
+          <div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+            <div><b>${d.name}</b><br><span class="muted">${d.url}</span></div>
+            <a href="${d.url}" target="_blank" class="btn download">Descargar</a>
+          </div>`;
+        linksEl.appendChild(div);
+      });
+    });
+  </script>
+</body>
+</html>
